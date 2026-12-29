@@ -456,12 +456,14 @@ function pintarFinanzas(){
     el('button',{className:'reiniciar',textContent:'Reiniciar quincena',onclick:()=>reiniciarQ(q)}));
 }
 function reiniciarQ(q){
-  if(!confirm('Se borrarán los gastos registrados en esta quincena. Tus ahorros, ingreso, presupuestos y tarjetas se conservan. ¿Continuar?'))return;
-  const id=qid,antes=q.gastos;
-  q.gastos=[];guardarQ(q);
+  if(!confirm('Se pondrán en cero el ingreso, presupuestos, topes, gastos y compras de Periodo de este mes (afectan las dos quincenas). El ahorro, su meta y los MSI se conservan. ¿Continuar?'))return;
+  const id=qid,copia=structuredClone(q);
+  const quitadas=datos.fz.tdc.filter(c=>c.tipo!=='MSI'&&c.fecha.startsWith(id.slice(0,7)));
+  datos.fz.tdc=datos.fz.tdc.filter(c=>!quitadas.includes(c));
+  guardarQ({...q,ingreso:0,presup:{},topes:{},gastos:[]});
   const a=$('aviso');
   a.replaceChildren('Quincena reiniciada',el('button',{textContent:'Deshacer',onclick:()=>{
-    datos.fz.q[id].gastos.unshift(...antes);guardar();pintar();a.hidden=true;
+    datos.fz.q[id]=copia;datos.fz.tdc.push(...quitadas);guardar();pintar();a.hidden=true;
   }}));
   a.hidden=false;clearTimeout(reloj);reloj=setTimeout(()=>a.hidden=true,8000);
 }
