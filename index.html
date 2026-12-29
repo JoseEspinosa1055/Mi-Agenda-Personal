@@ -89,8 +89,9 @@ nav button:nth-child(2)::before{content:"🎮"}
 nav button:nth-child(3)::before{content:"📺"}
 nav button:nth-child(4)::before{content:"💰"}
 nav button:nth-child(5)::before{content:"✨"}
-nav button:nth-child(6)::before{content:"💪"}
-nav button:nth-child(7)::before{content:"🗓️"}
+nav button:nth-child(6)::before{content:"⭐"}
+nav button:nth-child(7)::before{content:"💪"}
+nav button:nth-child(8)::before{content:"🗓️"}
 #hoja{border-top:0;border-radius:22px;padding:34px clamp(14px,4vw,30px) 28px;position:relative}
 #hoja::before{content:"";position:absolute;top:-9px;left:18px;right:18px;height:26px;background:radial-gradient(circle at 50% 75%,var(--cover) 5px,transparent 6px),linear-gradient(90deg,transparent 11px,#b9b4c9 11px 15px,transparent 15px);background-size:26px 100%,26px 60%;background-repeat:repeat-x}
 h2{font-size:1.8rem;font-weight:800;text-decoration:underline 8px var(--tab);text-underline-offset:-1px;text-decoration-skip-ink:none;width:fit-content;margin-bottom:20px}
@@ -113,7 +114,7 @@ details li,details form input,details form select{font-size:.95rem}
 .dato.mal{border-top:5px solid #f06a5a}
 footer{justify-content:center;margin-top:22px}
 .reiniciar{display:block;margin:18px auto 0;min-height:44px;padding-inline:22px;border-color:#f06a5a}
-nav{grid-template-columns:repeat(7,minmax(0,1fr))}
+nav{grid-template-columns:repeat(8,minmax(0,1fr))}
 @media(max-width:560px){nav{grid-template-columns:repeat(4,1fr)}}
 .habito{margin-bottom:24px}
 .calendario{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;margin-bottom:8px}
@@ -145,6 +146,20 @@ input[type=checkbox]{width:24px!important;height:24px!important;min-height:0}
 @media(prefers-reduced-motion:reduce){#hoja.entra{animation:none}}
 .estrellas{display:flex}
 .estrellas button{font-size:1.5rem;color:#e5a100;opacity:1;padding:2px 4px;min-width:34px}
+.subs{flex-basis:100%}
+.renglon{display:flex;align-items:center;gap:8px;padding:4px 0}
+.renglon>span,.renglon>label{flex:1;display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+.renglon>input{flex:1;min-width:0}
+.saldo{text-align:center;margin-bottom:12px}
+.saldo b{display:block;font:800 4rem "Bricolage Grotesque",sans-serif;line-height:1}
+.saldo.mal b{color:#f06a5a}
+.reglas{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.reglas button{min-height:56px;color:#17233a;border:0}
+.gana{background:#a8e6c4}.gasta{background:#ffc4bb}
+.pregunta{background:var(--page);color:var(--ink);border:1px solid var(--rule);border-radius:18px;max-width:320px}
+.pregunta::backdrop{background:#0009}
+.pregunta button{min-height:44px;margin-right:8px}
+#recordatorio button{background:#2b2350;color:#fff;border:0;min-height:44px;padding-inline:18px;font-weight:700}
 </style>
 </head>
 <body>
@@ -186,12 +201,13 @@ const SEC={
   estados:['Gasto','Ingreso']},
  metas:{nombre:'Propósitos',color:'#f59a8b',titulo:'Mis propósitos',vacio:'Escribe un propósito y mueve la barra conforme avances.',
   campos:[['texto','Propósito'],['fecha','Fecha límite','date']]},
+ creditos:{nombre:'Créditos',color:'#ffd9a0',titulo:'Mis créditos',vacio:'',campos:[]},
  habitos:{nombre:'Hábitos',color:'#ffa9d0',titulo:'Mis hábitos',vacio:'',
   campos:[['texto','Nuevo hábito']]},
  pendientes:{nombre:'Agenda',color:'#a9bcf5',titulo:'Pendientes',vacio:'No tienes pendientes anotados.',
   campos:[['texto','Pendiente'],['fecha','Fecha','date']]}
 };
-const vacio=()=>({habitos:[{texto:'Actividad física',dias:{}}],libros:[],juegos:[],series:[],finanzas:[],metas:[],pendientes:[]});
+const vacio=()=>({habitos:[{texto:'Actividad física',dias:{}}],libros:[],juegos:[],series:[],creditos:[],finanzas:[],metas:[],pendientes:[]});
 let datos=vacio(), actual='libros', mes=hoy().slice(0,7), filtro='Todos';
 try{datos={...datos,...JSON.parse(localStorage.getItem('agenda'))}}catch(e){}
 function guardar(){
@@ -277,10 +293,11 @@ $('exportar').onclick=()=>{
 $('importar').onchange=async e=>{
   try{
     const d=JSON.parse(await e.target.files[0].text());
-    if(d.soloFinanzas){if(confirm('Esto reemplaza tus finanzas. ¿Continuar?')){datos.fz=d.fz;guardar();abrir('finanzas')}e.target.value='';return}
-    d.juegos=d.juegos||[];d.series=d.series||[];d.habitos=d.habitos||[];
+    if(d.soloPropositos){const ya=datos.metas.map(m=>m.texto);datos.metas.push(...d.metas.filter(m=>!ya.includes(m.texto)));guardar();abrir('metas');e.target.value='';return}
+    if(d.soloFinanzas){preguntar('Esto reemplaza tus finanzas. ¿Continuar?',()=>{datos.fz=d.fz;guardar();abrir('finanzas')});e.target.value='';return}
+    d.juegos=d.juegos||[];d.series=d.series||[];d.creditos=d.creditos||[];d.habitos=d.habitos||[];
     if(!Object.keys(SEC).every(k=>Array.isArray(d[k])))throw 0;
-    if(confirm('Esto reemplaza tus datos actuales. ¿Continuar?')){datos=d;guardar();abrir(actual)}
+    preguntar('Esto reemplaza tus datos actuales. ¿Continuar?',()=>{datos=d;guardar();abrir(actual)});
   }catch(err){alert('Ese archivo no es un respaldo de la agenda.')}
   e.target.value='';
 };
@@ -307,6 +324,7 @@ function resumen(){
     series:[datos.series.filter(x=>x.estado==='Vista').length,'series vistas'],
     finanzas:[pesos(bal),'libre en la quincena'],
     metas:[Math.round(m.reduce((a,x)=>a+(x.avance||0),0)/(m.length||1))+'%','avance de propósitos'],
+    creditos:[saldo(),'créditos'],
     habitos:[datos.habitos.reduce((s,x)=>s+hechos(x,hoy().slice(0,7)),0),'días cumplidos este mes'],
     pendientes:[datos.pendientes.filter(x=>!x.hecho).length,'por hacer']};
   $('panel').replaceChildren(...Object.entries(cifras).map(([k,[n,t]])=>{
@@ -338,6 +356,7 @@ pintar=function(){
     if(notas.length)$('extra').prepend(el('p',{className:'resumen',textContent:`Calificación promedio: ★ ${(total(notas,n=>n)/notas.length).toFixed(1)} de 5`}));
   }
   $('form').hidden=$('lista').hidden=actual==='finanzas';
+  if(actual==='creditos'){$('form').hidden=$('lista').hidden=true;pintarCreditos()}
   if(actual==='habitos'){$('lista').hidden=true;pintarHabitos()}
   if(actual==='finanzas')pintarFinanzas();
 };
@@ -363,7 +382,9 @@ fila=function(x){
       b.setAttribute('aria-pressed',x.nota===n);return b;
     })),li.lastChild);
   }
+  if(k==='metas')li.append(subtareas(x));
   const r=li.querySelector('[type=range]');
+  if(r&&x.sub?.length)r.disabled=true;
   if(r)r.oninput=()=>r.nextSibling.textContent=r.value+'%';
   return li;
 };
@@ -475,8 +496,14 @@ function pintarFinanzas(){
     bloque('tdc','Tarjetas de crédito y MSI',...porTarjeta,nuevaCompra,listaTdc),
     el('button',{className:'reiniciar',textContent:'Reiniciar quincena',onclick:()=>reiniciarQ(q)}));
 }
-function reiniciarQ(q){
-  if(!confirm('Se pondrán en cero el ingreso, presupuestos, topes, gastos y compras de Periodo de este mes (afectan las dos quincenas). El ahorro, su meta y los MSI se conservan. ¿Continuar?'))return;
+function preguntar(mensaje,si){
+  const d=el('dialog',{className:'pregunta'},el('p',{textContent:mensaje}),
+    el('button',{textContent:'Cancelar',onclick:()=>d.remove()}),
+    el('button',{textContent:'Sí, continuar',onclick:()=>{d.remove();si()}}));
+  document.body.append(d);d.showModal();
+}
+function reiniciarQ(q){preguntar('Se pondrán en cero el ingreso, presupuestos, topes, gastos y compras de Periodo de este mes (afectan las dos quincenas). El ahorro, su meta y los MSI se conservan. ¿Continuar?',()=>hacerReinicio(q))}
+function hacerReinicio(q){
   const id=qid,copia=structuredClone(q);
   const quitadas=datos.fz.tdc.filter(c=>c.tipo!=='MSI'&&c.fecha.startsWith(id.slice(0,7)));
   datos.fz.tdc=datos.fz.tdc.filter(c=>!quitadas.includes(c));
@@ -553,8 +580,7 @@ function pintarHabitos(){
       el('p',{textContent:`${hechos(h,mesHab)} días este mes. Racha actual: ${racha(h)}.`}),
       el('div',{className:'calendario'},...celdas),
       el('button',{textContent:'Borrar hábito',onclick:()=>{
-        if(!confirm(`¿Borrar "${h.texto}" y todos sus días?`))return;
-        datos.habitos.splice(i,1);guardar();pintar();
+        preguntar(`¿Borrar "${h.texto}" y todos sus días?`,()=>{datos.habitos.splice(i,1);guardar();pintar()});
       }})));
   });
 }
@@ -574,6 +600,54 @@ ponerTema(tema);
 $('tabs').addEventListener('click',()=>{
   const h=$('hoja');h.classList.remove('entra');void h.offsetWidth;h.classList.add('entra');
 });
+const REGLAS=[['Terminé un libro',1],['Terminé un videojuego',2],['Terminé un cómic o manga',0,true],['Compré un libro',-2],['Compré un videojuego de hasta $400',-2],['Compré un videojuego de más de $400',-4],['Compré un cómic o manga',-1],['Compré un coleccionable',-2]];
+const saldo=()=>total(datos.creditos,x=>x.v)+Math.floor(datos.creditos.filter(x=>x.comic).length/2);
+function anotar(texto,v,extra){datos.creditos.push({texto,v,fecha:hoy(),...extra})}
+const cambiarBase=cambiar;
+cambiar=function(x,k,v){
+  if(k==='estado'&&(actual==='libros'||actual==='juegos')){
+    const fin=v===SEC[actual].estados[2];
+    if(fin&&x.estado!==v){x.cred=Date.now();anotar(`Terminé: ${x.texto}`,actual==='libros'?1:2,{ref:x.cred})}
+    if(!fin&&x.cred){datos.creditos=datos.creditos.filter(c=>c.ref!==x.cred);delete x.cred}
+  }
+  cambiarBase(x,k,v);
+};
+function pintarCreditos(){
+  const s=saldo(),comics=datos.creditos.filter(x=>x.comic).length;
+  $('extra').append(el('div',{className:'saldo'+(s<0?' mal':'')},el('b',{textContent:s}),'créditos disponibles'),
+    el('div',{className:'reglas'},...REGLAS.map(([t,v,comic])=>el('button',{className:v<0?'gasta':'gana',
+      textContent:`${t} (${comic?'+1 cada 2':(v>0?'+':'')+v})`,
+      onclick:()=>{
+        const registrar=()=>{anotar(t,v,comic?{comic:true}:{});guardar();pintar()};
+        if(v<0&&s+v<0)preguntar(`Te faltan ${-(s+v)} créditos. ¿Registrar la compra de todos modos?`,registrar);
+        else registrar();
+      }}))),
+    el('p',{textContent:`Al marcar un libro o videojuego como terminado, los créditos se suman solos. Cómics o mangas terminados: ${comics}.`}),
+    ...[...datos.creditos].reverse().map(m=>el('div',{className:'renglon'},
+      el('span',{textContent:`${m.fecha}: ${m.texto}`}),el('b',{textContent:m.comic?'½':(m.v>0?'+':'')+m.v}),
+      el('button',{textContent:'Borrar',onclick:()=>{
+        const i=datos.creditos.indexOf(m);
+        datos.creditos.splice(i,1);guardar();pintar();
+        const a=$('aviso');
+        a.replaceChildren('Borrado',el('button',{textContent:'Deshacer',onclick:()=>{datos.creditos.splice(i,0,m);guardar();pintar();a.hidden=true}}));
+        a.hidden=false;clearTimeout(reloj);reloj=setTimeout(()=>a.hidden=true,6000);
+      }}))));
+}
+function avanzar(x){
+  const antes=x.avance||0;
+  if(x.sub.length)x.avance=Math.round(x.sub.filter(t=>t.ok).length/x.sub.length*100);
+  guardar();pintar();
+  if(x.avance===100&&antes<100)confeti();
+}
+function subtareas(x){
+  const nueva=el('input',{placeholder:'Nueva subtarea',ariaLabel:'Nueva subtarea para '+x.texto});
+  const agregar=()=>{const t=nueva.value.trim();if(!t)return;(x.sub=x.sub||[]).push({t,ok:false});avanzar(x)};
+  nueva.onkeydown=e=>{if(e.key==='Enter')agregar()};
+  return el('div',{className:'subs'},...(x.sub||[]).map((s,i)=>el('div',{className:'renglon'},
+      el('label',{},el('input',{type:'checkbox',checked:s.ok,onchange:e=>{s.ok=e.target.checked;avanzar(x)}}),el('span',{textContent:s.t,className:s.ok?'hecho':''})),
+      el('button',{textContent:'✕',ariaLabel:'Borrar subtarea',onclick:()=>{x.sub.splice(i,1);avanzar(x)}}))),
+    el('div',{className:'renglon'},nueva,el('button',{textContent:'Agregar',onclick:agregar})));
+}
 function revisarRespaldo(){
   let ultimo=0;
   try{ultimo=+localStorage.getItem('respaldo')||0}catch(e){}
