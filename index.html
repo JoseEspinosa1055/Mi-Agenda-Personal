@@ -143,6 +143,8 @@ input[type=checkbox]{width:24px!important;height:24px!important;min-height:0}
 .habito .dia.no{background:#f06a5a40}
 @media(max-width:420px){.habito{padding-inline:6px}.calendario{gap:3px}.dia small{font-size:.7rem}.dia span{font-size:.75rem}}
 @media(prefers-reduced-motion:reduce){#hoja.entra{animation:none}}
+.estrellas{display:flex}
+.estrellas button{font-size:1.5rem;color:#e5a100;opacity:1;padding:2px 4px;min-width:34px}
 </style>
 </head>
 <body>
@@ -331,6 +333,10 @@ pintar=function(){
     })),el('p',{textContent:'Toca un lomo para cambiar su estado: tenue es pendiente, marca rosa es en curso.'}));
   }
   if(['libros','juegos','series'].includes(actual))pintarPlan();
+  if(['libros','juegos','series'].includes(actual)){
+    const notas=datos[actual].filter(x=>x.estado===SEC[actual].estados[2]&&x.nota).map(x=>x.nota);
+    if(notas.length)$('extra').prepend(el('p',{className:'resumen',textContent:`Calificación promedio: ★ ${(total(notas,n=>n)/notas.length).toFixed(1)} de 5`}));
+  }
   $('form').hidden=$('lista').hidden=actual==='finanzas';
   if(actual==='habitos'){$('lista').hidden=true;pintarHabitos()}
   if(actual==='finanzas')pintarFinanzas();
@@ -350,6 +356,13 @@ fila=function(x){
   };
   if(k==='series')li.insertBefore(el('input',{value:x.voy||'',placeholder:'Voy en: T1 E1',ariaLabel:'Temporada y episodio',
     onchange:e=>{x.voy=e.target.value;guardar()}}),li.lastChild);
+  if(['libros','juegos','series'].includes(k)&&x.estado===SEC[k].estados[2]){
+    li.insertBefore(el('div',{className:'estrellas',role:'group',ariaLabel:'Calificación'},...[1,2,3,4,5].map(n=>{
+      const b=el('button',{type:'button',textContent:n<=(x.nota||0)?'★':'☆',ariaLabel:`${n} de 5 estrellas`,
+        onclick:()=>cambiar(x,'nota',x.nota===n?0:n)});
+      b.setAttribute('aria-pressed',x.nota===n);return b;
+    })),li.lastChild);
+  }
   const r=li.querySelector('[type=range]');
   if(r)r.oninput=()=>r.nextSibling.textContent=r.value+'%';
   return li;
