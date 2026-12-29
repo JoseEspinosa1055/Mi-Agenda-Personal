@@ -160,6 +160,21 @@ input[type=checkbox]{width:24px!important;height:24px!important;min-height:0}
 .pregunta::backdrop{background:#0009}
 .pregunta button{min-height:44px;margin-right:8px}
 #recordatorio button{background:#2b2350;color:#fff;border:0;min-height:44px;padding-inline:18px;font-weight:700}
+.campo input{flex:none}
+.semana{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;margin-bottom:12px;font-size:.9rem}
+.semana caption{text-align:left;font-weight:700;font-size:1.05rem;padding:4px 0}
+.semana th,.semana td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--rule)}
+.semana th:first-child{text-align:left}
+.semana .suma{font-weight:700}
+.semana .neg{color:#f06a5a;font-weight:700}
+.semana caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.rejilla{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row dense;gap:10px}
+.rejilla>*{grid-column:1/-1;min-width:0}
+.rejilla .grupo{display:contents}
+.rejilla>details,.rejilla .grupo>details{grid-column:auto;margin:0;background:var(--card);align-self:stretch}
+.rejilla>details[open],.rejilla .grupo>details[open]{grid-column:1/-1;background:none}
+.rejilla summary{min-height:44px}
+.rejilla>.reiniciar{justify-self:center}
 </style>
 </head>
 <body>
@@ -355,6 +370,7 @@ pintar=function(){
     const notas=datos[actual].filter(x=>x.estado===SEC[actual].estados[2]&&x.nota).map(x=>x.nota);
     if(notas.length)$('extra').prepend(el('p',{className:'resumen',textContent:`Calificación promedio: ★ ${(total(notas,n=>n)/notas.length).toFixed(1)} de 5`}));
   }
+  $('extra').className=actual==='finanzas'?'rejilla':'';
   $('form').hidden=$('lista').hidden=actual==='finanzas';
   if(actual==='creditos'){$('form').hidden=$('lista').hidden=true;pintarCreditos()}
   if(actual==='habitos'){$('lista').hidden=true;pintarHabitos()}
@@ -388,7 +404,7 @@ fila=function(x){
   if(r)r.oninput=()=>r.nextSibling.textContent=r.value+'%';
   return li;
 };
-const CATS=['Comida','Entretenimiento','Transporte'],EXTRAS=['Celular','Suscripciones','Libros','Otros / Imprevistos'],TARJETAS=['BBVA Azul','Like U'];
+const CATS=['Comida','Entretenimiento','Transporte'],EXTRAS=['Celular','Suscripciones','Libros','Apoyo mamá','Otros / Imprevistos'],TARJETAS=['BBVA Azul','Like U'];
 let qid=hoy().slice(0,7)+(+hoy().slice(8)<=15?'-1':'-2');
 const abiertos=new Set(['gastos']);
 const total=(a,f)=>a.reduce((s,x)=>s+f(x),0);
@@ -489,6 +505,7 @@ function pintarFinanzas(){
       el('button',{textContent:'›',ariaLabel:'Quincena siguiente',onclick:()=>moverQ(1)})),
     num('Ingreso quincenal',q.ingreso,v=>{q.ingreso=v;guardarQ(q)}),
     el('div',{className:'datos'},tarjeta('Presupuesto de gastos',c.presup),tarjeta('Gastado real',c.real),tarjeta('Ahorro',q.ahorrado),tarjeta('Pago de tarjetas',c.tdc),tarjeta('Libre sin asignar',c.libre),tarjeta('Gastos extras',c.extras),tarjeta('Remanente libre final',c.final)),
+    resumenSemanas(c),
     bloque('presup','Presupuesto por semana',...presupuesto),
     bloque('ahorro','Ahorro',num('Meta quincenal',q.meta,v=>{q.meta=v;guardarQ(q)}),num('Ahorrado',q.ahorrado,v=>{const antes=q.ahorrado;q.ahorrado=v;guardarQ(q);if(q.meta&&v>=q.meta&&antes<q.meta)confeti()}),barra(Math.min(q.ahorrado,q.meta),q.meta),el('small',{textContent:`Diferencia contra la meta: ${pesos(q.ahorrado-q.meta)}`})),
     bloque('extras','Gastos extras',...extras),
@@ -647,6 +664,24 @@ function subtareas(x){
       el('label',{},el('input',{type:'checkbox',checked:s.ok,onchange:e=>{s.ok=e.target.checked;avanzar(x)}}),el('span',{textContent:s.t,className:s.ok?'hecho':''})),
       el('button',{textContent:'✕',ariaLabel:'Borrar subtarea',onclick:()=>{x.sub.splice(i,1);avanzar(x)}}))),
     el('div',{className:'renglon'},nueva,el('button',{textContent:'Agregar',onclick:agregar})));
+}
+function resumenSemanas(c){
+  const q=c.q,plata=n=>el('td',{textContent:pesos(n),className:n<0?'neg':''});
+  const fila=(nombre,gasto,queda)=>el('tr',{},el('th',{textContent:nombre}),el('td',{textContent:pesos(gasto)}),queda===null?el('td',{textContent:'—'}):plata(queda));
+  const tabla=(titulo,filas)=>el('table',{className:'semana'},el('caption',{textContent:titulo}),
+    el('tr',{},...['','Gastado','Queda'].map(t=>el('th',{textContent:t}))),...filas);
+  return el('div',{className:'grupo'},...[0,1].map(s=>{
+    const sem='Semana '+(s+1);
+    let g=0,p=0;
+    const filas=CATS.map(cat=>{
+      const gasto=c.gastado(cat,sem),tope=q.presup[cat]?.[s]||0;
+      g+=gasto;p+=tope;
+      return fila(cat,gasto,tope-gasto);
+    });
+    const extras=EXTRAS.filter(cat=>c.gastado(cat,sem)).map(cat=>fila(cat,c.gastado(cat,sem),null));
+    const total_=fila('Total presupuesto',g,p-g);total_.className='suma';
+    return bloque('sem'+s,`${sem}: queda ${pesos(p-g)}`,tabla(sem,[...filas,total_,...extras]));
+  }),bloque('resextras',`Extras: gastado ${pesos(c.extras)}`,tabla('Extras de la quincena',EXTRAS.map(cat=>fila(cat,c.gastado(cat),q.topes[cat]?q.topes[cat]-c.gastado(cat):null)))));
 }
 function revisarRespaldo(){
   let ultimo=0;
