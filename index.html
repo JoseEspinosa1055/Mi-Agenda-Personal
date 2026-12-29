@@ -86,10 +86,11 @@ nav button{display:flex;flex-direction:column;align-items:center;border-radius:1
 nav button::before{font-size:1.3rem}
 nav button:nth-child(1)::before{content:"📚"}
 nav button:nth-child(2)::before{content:"🎮"}
-nav button:nth-child(3)::before{content:"💰"}
-nav button:nth-child(4)::before{content:"✨"}
-nav button:nth-child(5)::before{content:"💪"}
-nav button:nth-child(6)::before{content:"🗓️"}
+nav button:nth-child(3)::before{content:"📺"}
+nav button:nth-child(4)::before{content:"💰"}
+nav button:nth-child(5)::before{content:"✨"}
+nav button:nth-child(6)::before{content:"💪"}
+nav button:nth-child(7)::before{content:"🗓️"}
 #hoja{border-top:0;border-radius:22px;padding:34px clamp(14px,4vw,30px) 28px;position:relative}
 #hoja::before{content:"";position:absolute;top:-9px;left:18px;right:18px;height:26px;background:radial-gradient(circle at 50% 75%,var(--cover) 5px,transparent 6px),linear-gradient(90deg,transparent 11px,#b9b4c9 11px 15px,transparent 15px);background-size:26px 100%,26px 60%;background-repeat:repeat-x}
 h2{font-size:1.8rem;font-weight:800;text-decoration:underline 8px var(--tab);text-underline-offset:-1px;text-decoration-skip-ink:none;width:fit-content;margin-bottom:20px}
@@ -112,8 +113,8 @@ details li,details form input,details form select{font-size:.95rem}
 .dato.mal{border-top:5px solid #f06a5a}
 footer{justify-content:center;margin-top:22px}
 .reiniciar{display:block;margin:18px auto 0;min-height:44px;padding-inline:22px;border-color:#f06a5a}
-nav{grid-template-columns:repeat(6,minmax(0,1fr))}
-@media(max-width:560px){nav{grid-template-columns:repeat(3,1fr)}}
+nav{grid-template-columns:repeat(7,minmax(0,1fr))}
+@media(max-width:560px){nav{grid-template-columns:repeat(4,1fr)}}
 .habito{margin-bottom:24px}
 .calendario{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;margin-bottom:8px}
 .dia{display:flex;flex-direction:column;align-items:center;min-height:50px;padding:4px 0;border:2px solid var(--rule);background:var(--card);line-height:1.2}
@@ -175,6 +176,9 @@ const SEC={
  juegos:{nombre:'Juegos',color:'#c9a7f5',titulo:'Mis videojuegos',vacio:'Agrega el primer juego que quieras jugar.',
   campos:[['texto','Videojuego'],['autor','Plataforma (opcional)'],['mes','Mes planeado','month']],
   estados:['Quiero jugar','Jugando','Terminado']},
+ series:{nombre:'Series',color:'#8fd6ee',titulo:'Mis series',vacio:'Agrega la primera serie que quieras ver.',
+  campos:[['texto','Serie'],['autor','Plataforma (opcional)'],['mes','Mes planeado','month']],
+  estados:['Quiero ver','Viendo','Vista']},
  finanzas:{nombre:'Finanzas',color:'#7fd1ae',titulo:'Control quincenal',vacio:'No hay movimientos este mes.',
   campos:[['texto','Concepto'],['monto','Monto','number'],['fecha','Fecha','date']],
   estados:['Gasto','Ingreso']},
@@ -185,7 +189,7 @@ const SEC={
  pendientes:{nombre:'Agenda',color:'#a9bcf5',titulo:'Pendientes',vacio:'No tienes pendientes anotados.',
   campos:[['texto','Pendiente'],['fecha','Fecha','date']]}
 };
-const vacio=()=>({habitos:[{texto:'Actividad física',dias:{}}],libros:[],juegos:[],finanzas:[],metas:[],pendientes:[]});
+const vacio=()=>({habitos:[{texto:'Actividad física',dias:{}}],libros:[],juegos:[],series:[],finanzas:[],metas:[],pendientes:[]});
 let datos=vacio(), actual='libros', mes=hoy().slice(0,7), filtro='Todos';
 try{datos={...datos,...JSON.parse(localStorage.getItem('agenda'))}}catch(e){}
 function guardar(){
@@ -225,16 +229,16 @@ function pintar(){
   const s=SEC[actual];
   let items=datos[actual];
   $('extra').replaceChildren();
-  if(actual==='libros'||actual==='juegos'){
+  if(['libros','juegos','series'].includes(actual)){
     $('extra').append(selector(['Todos',...s.estados],filtro,v=>{filtro=v;pintar()}),
-      el('p',{className:'resumen',textContent:`${actual==='libros'?'Leídos':'Terminados'}: ${items.filter(x=>x.estado===s.estados[2]).length}`}));
+      el('p',{className:'resumen',textContent:`${{libros:'Leídos',juegos:'Terminados',series:'Vistas'}[actual]}: ${items.filter(x=>x.estado===s.estados[2]).length}`}));
     if(filtro!=='Todos')items=items.filter(x=>x.estado===filtro);
   }
   $('lista').replaceChildren(...items.map(fila));
   if(!items.length)$('lista').append(el('li',{textContent:s.vacio}));
 }
 let cambiar=(x,k,v)=>{
-  const festejo=(v==='Leído'||v==='Terminado')||(k==='avance'&&v===100&&x.avance!==100)||(k==='hecho'&&v);
+  const festejo=(v==='Leído'||v==='Terminado'||v==='Vista')||(k==='avance'&&v===100&&x.avance!==100)||(k==='hecho'&&v);
   x[k]=v;guardar();pintar();
   if(festejo)confeti();
 };
@@ -272,7 +276,7 @@ $('importar').onchange=async e=>{
   try{
     const d=JSON.parse(await e.target.files[0].text());
     if(d.soloFinanzas){if(confirm('Esto reemplaza tus finanzas. ¿Continuar?')){datos.fz=d.fz;guardar();abrir('finanzas')}e.target.value='';return}
-    d.juegos=d.juegos||[];d.habitos=d.habitos||[];
+    d.juegos=d.juegos||[];d.series=d.series||[];d.habitos=d.habitos||[];
     if(!Object.keys(SEC).every(k=>Array.isArray(d[k])))throw 0;
     if(confirm('Esto reemplaza tus datos actuales. ¿Continuar?')){datos=d;guardar();abrir(actual)}
   }catch(err){alert('Ese archivo no es un respaldo de la agenda.')}
@@ -298,6 +302,7 @@ function resumen(){
   const m=datos.metas;
   const cifras={libros:[datos.libros.filter(x=>x.estado==='Leído').length,'libros leídos'],
     juegos:[datos.juegos.filter(x=>x.estado==='Terminado').length,'juegos terminados'],
+    series:[datos.series.filter(x=>x.estado==='Vista').length,'series vistas'],
     finanzas:[pesos(bal),'libre en la quincena'],
     metas:[Math.round(m.reduce((a,x)=>a+(x.avance||0),0)/(m.length||1))+'%','avance de propósitos'],
     habitos:[datos.habitos.reduce((s,x)=>s+hechos(x,hoy().slice(0,7)),0),'días cumplidos este mes'],
@@ -310,7 +315,7 @@ function resumen(){
 const pintarBase=pintar;
 pintar=function(){
   pintarBase();resumen();
-  if(actual==='libros'||actual==='juegos'){
+  if(['libros','juegos','series'].includes(actual)){
     const est=SEC[actual].estados;
     const libros=datos[actual].filter(x=>filtro==='Todos'||x.estado===filtro);
     $('extra').append(el('div',{className:'estante'},...libros.map(x=>{
@@ -325,7 +330,7 @@ pintar=function(){
       return b;
     })),el('p',{textContent:'Toca un lomo para cambiar su estado: tenue es pendiente, marca rosa es en curso.'}));
   }
-  if(actual==='libros'||actual==='juegos')pintarPlan();
+  if(['libros','juegos','series'].includes(actual))pintarPlan();
   $('form').hidden=$('lista').hidden=actual==='finanzas';
   if(actual==='habitos'){$('lista').hidden=true;pintarHabitos()}
   if(actual==='finanzas')pintarFinanzas();
@@ -343,6 +348,8 @@ fila=function(x){
     }}));
     a.hidden=false;clearTimeout(reloj);reloj=setTimeout(()=>a.hidden=true,6000);
   };
+  if(k==='series')li.insertBefore(el('input',{value:x.voy||'',placeholder:'Voy en: T1 E1',ariaLabel:'Temporada y episodio',
+    onchange:e=>{x.voy=e.target.value;guardar()}}),li.lastChild);
   const r=li.querySelector('[type=range]');
   if(r)r.oninput=()=>r.nextSibling.textContent=r.value+'%';
   return li;
