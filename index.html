@@ -194,6 +194,17 @@ input[type=checkbox]{width:24px!important;height:24px!important;min-height:0}
 form{align-items:flex-end}
 form .campo{margin:0}
 .filtros select{flex:1 1 150px}
+.ahorrado{background:linear-gradient(135deg,#4fc49a,#8fe3c0);color:#14241e;border-radius:18px;padding:14px 16px;margin-bottom:12px}
+.ahorrado small{display:block}
+.ahorrado b{display:block;font:800 2.2rem "Bricolage Grotesque",sans-serif;overflow-wrap:anywhere}
+.ahorrado input,.ahorrado button{background:#ffffffcc;color:#14241e;border:0}
+.estante{min-height:250px}
+.estante button{white-space:normal;overflow-wrap:anywhere;text-overflow:clip;line-height:1.2;font-size:.85rem;min-height:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px 4px}
+.estante{min-height:290px}
+.estante button{writing-mode:horizontal-tb;flex-direction:column;justify-content:space-between;padding:8px 2px}
+.estante button span{writing-mode:vertical-rl;overflow-wrap:anywhere;overflow:hidden}
+.lomo-titulo{display:flex;align-items:center;justify-content:center}
+.lomo-autor{font-size:.7rem;font-weight:400;border-right:0}
 </style>
 </head>
 <body>
@@ -379,7 +390,17 @@ pintar=function(){
         onclick:()=>cambiar(x,'estado',sig)});
       const n=[...x.texto].reduce((a,c)=>a+c.charCodeAt(0),0);
       b.style.background=Object.values(SEC)[n%4].color;
-      b.style.height=110+n%45+'px';
+      const autor=x.autor||'';
+      const largoT=x.texto.length*8.5,largoA=autor.length*6.5;
+      const altoA=autor?Math.min(90,largoA+8):0;
+      const alto=Math.min(260,Math.max(130+n%30,largoT+altoA+30));
+      const colT=Math.ceil(largoT/(alto-altoA-28)),colA=autor?Math.ceil(largoA/altoA):0;
+      const titulo=el('span',{className:'lomo-titulo',textContent:x.texto});
+      titulo.style.height=(alto-altoA-22)+'px';
+      b.replaceChildren(titulo);
+      if(autor){const s=el('span',{className:'lomo-autor',textContent:autor});s.style.height=altoA+'px';b.append(s)}
+      b.style.height=alto+'px';
+      b.style.width=Math.max(40,(colT>1?colT+1:1)*17+10,colA*14+10)+'px';
       if(x.estado===est[1])b.style.borderTop='8px solid #e0457b';
       if(x.estado===est[0])b.style.opacity=.55;
       return b;
@@ -531,6 +552,7 @@ function pintarFinanzas(){
     el('div',{className:'quin'},el('button',{textContent:'‹',ariaLabel:'Quincena anterior',onclick:()=>moverQ(-1)}),
       el('b',{textContent:`${qid.endsWith('1')?'1ª':'2ª'} quincena de ${mes}`}),
       el('button',{textContent:'›',ariaLabel:'Quincena siguiente',onclick:()=>moverQ(1)})),
+    tarjetaAhorro(),
     interruptor(c),
     num('Ingreso quincenal',q.ingreso,v=>{q.ingreso=v;guardarQ(q)}),
     el('div',{className:'datos'},tarjeta('Presupuesto de gastos',c.presup),tarjeta('Gastado real',c.real),tarjeta('Ahorro',q.ahorrado),tarjeta('Pago de tarjetas',c.tdc),tarjeta('Libre sin asignar',c.libre),tarjeta('Gastos extras',c.extras),tarjeta('Remanente libre final',c.final)),
@@ -748,7 +770,7 @@ async function exportarExcel(){
     ...datos.fz.tdc.filter(x=>cargo(x,qid)>0).map(x=>[x.fecha,x.tarjeta,x.tipo,x.concepto,'Cargo del mes',cargo(x,qid)])
   ].sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
   hoja('Movimientos',[['Fecha','Origen','Categoría / tipo','Concepto','Periodo','Monto'],...movimientos],[12,12,20,30,15,12]);
-  hoja('Resumen',[['Quincena',qid],['Ingreso',q.ingreso],['Presupuesto de gastos',c.presup],['Gastado real',c.real],['Ahorro',q.ahorrado],['Pago de tarjetas',c.tdc],['Libre sin asignar',c.libre],['Gastos extras',c.extras],['Remanente libre final',c.final]],[26,16]);
+  hoja('Resumen',[['Quincena',qid],['Ingreso',q.ingreso],['Presupuesto de gastos',c.presup],['Gastado real',c.real],['Ahorro',q.ahorrado],['Total ahorrado',ahorroTotal()],['Pago de tarjetas',c.tdc],['Libre sin asignar',c.libre],['Gastos extras',c.extras],['Remanente libre final',c.final]],[26,16]);
   hoja('Semanas',[['Semana','Categoría','Presupuesto','Gastado','Queda'],...[0,1].flatMap(s=>CATS.map(cat=>{
     const p=q.presup[cat]?.[s]||0,g=c.gastado(cat,'Semana '+(s+1));
     return [s+1,cat,p,g,p-g];
@@ -801,6 +823,18 @@ function tablaCreditos(){
       a.hidden=false;clearTimeout(reloj);reloj=setTimeout(()=>a.hidden=true,6000);
     }})]]
   });
+}
+const ahorroSumado=()=>total(Object.entries(datos.fz?.q||{}).filter(([id,q])=>esActiva(id,q)),([,q])=>q.ahorrado||0);
+const ahorroTotal=()=>ahorroSumado()+(datos.fz?.ajuste||0);
+function tarjetaAhorro(){
+  const cambiar_=v=>{datos.fz=datos.fz||{q:{},tdc:[]};datos.fz.ajuste=v;guardar();pintar()};
+  const ajuste=datos.fz?.ajuste||0;
+  const campo=el('input',{type:'number',step:'0.01',value:ahorroTotal().toFixed(2),ariaLabel:'Modificar total ahorrado',
+    onchange:()=>{if(campo.value!=='')cambiar_(+campo.value-ahorroSumado())}});
+  return el('div',{className:'ahorrado'},el('small',{textContent:'Total ahorrado'}),el('b',{textContent:pesos(ahorroTotal())}),
+    el('label',{className:'campo'},'Corregir total',campo),
+    el('small',{textContent:`Suma de quincenas activas: ${pesos(ahorroSumado())}`+(ajuste?`, ajuste manual: ${pesos(ajuste)}`:'')}),
+    ...(ajuste?[el('button',{textContent:'Usar solo el calculado',onclick:()=>cambiar_(0)})]:[]));
 }
 function revisarRespaldo(){
   let ultimo=0;
