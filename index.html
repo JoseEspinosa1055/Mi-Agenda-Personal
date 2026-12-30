@@ -85,13 +85,15 @@ nav{padding:0 10px}
 nav button{display:flex;flex-direction:column;align-items:center;border-radius:14px 14px 0 0;opacity:.75;line-height:1.3}
 nav button::before{font-size:1.3rem}
 nav button:nth-child(1)::before{content:"📚"}
-nav button:nth-child(2)::before{content:"🎮"}
-nav button:nth-child(3)::before{content:"📺"}
-nav button:nth-child(4)::before{content:"💰"}
-nav button:nth-child(5)::before{content:"✨"}
-nav button:nth-child(6)::before{content:"⭐"}
-nav button:nth-child(7)::before{content:"💪"}
-nav button:nth-child(8)::before{content:"🗓️"}
+nav button:nth-child(2)::before{content:"📖"}
+nav button:nth-child(3)::before{content:"🎮"}
+nav button:nth-child(4)::before{content:"📺"}
+nav button:nth-child(5)::before{content:"💰"}
+nav button:nth-child(6)::before{content:"✨"}
+nav button:nth-child(7)::before{content:"⭐"}
+nav button:nth-child(8)::before{content:"🎁"}
+nav button:nth-child(9)::before{content:"💪"}
+nav button:nth-child(10)::before{content:"🗓️"}
 #hoja{border-top:0;border-radius:22px;padding:34px clamp(14px,4vw,30px) 28px;position:relative}
 #hoja::before{content:"";position:absolute;top:-9px;left:18px;right:18px;height:26px;background:radial-gradient(circle at 50% 75%,var(--cover) 5px,transparent 6px),linear-gradient(90deg,transparent 11px,#b9b4c9 11px 15px,transparent 15px);background-size:26px 100%,26px 60%;background-repeat:repeat-x}
 h2{font-size:1.8rem;font-weight:800;text-decoration:underline 8px var(--tab);text-underline-offset:-1px;text-decoration-skip-ink:none;width:fit-content;margin-bottom:20px}
@@ -205,6 +207,7 @@ form .campo{margin:0}
 .estante button span{writing-mode:vertical-rl;overflow-wrap:anywhere;overflow:hidden}
 .lomo-titulo{display:flex;align-items:center;justify-content:center}
 .lomo-autor{font-size:.7rem;font-weight:400;border-right:0}
+nav{grid-template-columns:repeat(5,minmax(0,1fr))!important;row-gap:4px}
 </style>
 </head>
 <body>
@@ -235,6 +238,9 @@ const SEC={
  libros:{nombre:'Libros',color:'#f2c14e',titulo:'Mis libros',vacio:'Agrega el primer libro que quieras leer.',
   campos:[['texto','Título'],['autor','Autor (opcional)'],['mes','Mes planeado','month']],
   estados:['Quiero leer','Leyendo','Leído']},
+ comics:{nombre:'Cómics',color:'#ffb38a',titulo:'Mis cómics y mangas',vacio:'Agrega el primer cómic o manga que quieras leer.',
+  campos:[['texto','Título y tomo'],['autor','Autor (opcional)'],['mes','Mes planeado','month']],
+  estados:['Quiero leer','Leyendo','Terminado']},
  juegos:{nombre:'Juegos',color:'#c9a7f5',titulo:'Mis videojuegos',vacio:'Agrega el primer juego que quieras jugar.',
   campos:[['texto','Videojuego'],['autor','Plataforma (opcional)'],['mes','Mes planeado','month']],
   estados:['Quiero jugar','Jugando','Terminado']},
@@ -247,12 +253,13 @@ const SEC={
  metas:{nombre:'Propósitos',color:'#f59a8b',titulo:'Mis propósitos',vacio:'Escribe un propósito y mueve la barra conforme avances.',
   campos:[['texto','Propósito'],['fecha','Fecha límite','date']]},
  creditos:{nombre:'Créditos',color:'#ffd9a0',titulo:'Mis créditos',vacio:'',campos:[]},
+ deseos:{nombre:'Deseos',color:'#b8e07f',titulo:'Mi lista de deseos',vacio:'',campos:[]},
  habitos:{nombre:'Hábitos',color:'#ffa9d0',titulo:'Mis hábitos',vacio:'',
   campos:[['texto','Nuevo hábito']]},
  pendientes:{nombre:'Agenda',color:'#a9bcf5',titulo:'Pendientes',vacio:'No tienes pendientes anotados.',
   campos:[['texto','Pendiente'],['fecha','Fecha','date']]}
 };
-const vacio=()=>({habitos:[{texto:'Actividad física',dias:{}}],libros:[],juegos:[],series:[],creditos:[],finanzas:[],metas:[],pendientes:[]});
+const vacio=()=>({habitos:[{texto:'Actividad física',dias:{}}],libros:[],juegos:[],series:[],comics:[],deseos:[],creditos:[],finanzas:[],metas:[],pendientes:[]});
 let datos=vacio(), actual='libros', mes=hoy().slice(0,7), filtro='Todos';
 try{datos={...datos,...JSON.parse(localStorage.getItem('agenda'))}}catch(e){}
 function guardar(){
@@ -292,9 +299,9 @@ function pintar(){
   const s=SEC[actual];
   let items=datos[actual];
   $('extra').replaceChildren();
-  if(['libros','juegos','series'].includes(actual)){
+  if(['libros','comics','juegos','series'].includes(actual)){
     $('extra').append(selector(['Todos',...s.estados],filtro,v=>{filtro=v;pintar()}),
-      el('p',{className:'resumen',textContent:`${{libros:'Leídos',juegos:'Terminados',series:'Vistas'}[actual]}: ${items.filter(x=>x.estado===s.estados[2]).length}`}));
+      el('p',{className:'resumen',textContent:`${{libros:'Leídos',juegos:'Terminados',series:'Vistas',comics:'Terminados'}[actual]}: ${items.filter(x=>x.estado===s.estados[2]).length}`}));
     if(filtro!=='Todos')items=items.filter(x=>x.estado===filtro);
   }
   $('lista').replaceChildren(...items.map(fila));
@@ -340,7 +347,7 @@ $('importar').onchange=async e=>{
     const d=JSON.parse(await e.target.files[0].text());
     if(d.soloPropositos){const ya=datos.metas.map(m=>m.texto);datos.metas.push(...d.metas.filter(m=>!ya.includes(m.texto)));guardar();abrir('metas');e.target.value='';return}
     if(d.soloFinanzas){preguntar('Esto reemplaza tus finanzas. ¿Continuar?',()=>{datos.fz=d.fz;guardar();abrir('finanzas')});e.target.value='';return}
-    d.juegos=d.juegos||[];d.series=d.series||[];d.creditos=d.creditos||[];d.habitos=d.habitos||[];
+    d.juegos=d.juegos||[];d.series=d.series||[];d.comics=d.comics||[];d.deseos=d.deseos||[];d.creditos=d.creditos||[];d.habitos=d.habitos||[];
     if(!Object.keys(SEC).every(k=>Array.isArray(d[k])))throw 0;
     preguntar('Esto reemplaza tus datos actuales. ¿Continuar?',()=>{datos=d;guardar();abrir(actual)});
   }catch(err){alert('Ese archivo no es un respaldo de la agenda.')}
@@ -366,11 +373,13 @@ function resumen(){
   const bal=vigente?calcular(vigente).final:0;
   const m=datos.metas;
   const cifras={libros:[datos.libros.filter(x=>x.estado==='Leído').length,'libros leídos'],
+    comics:[datos.comics.filter(x=>x.estado==='Terminado').length,'cómics y mangas terminados'],
     juegos:[datos.juegos.filter(x=>x.estado==='Terminado').length,'juegos terminados'],
     series:[datos.series.filter(x=>x.estado==='Vista').length,'series vistas'],
     finanzas:[pesos(bal),'libre en la quincena'],
     metas:[Math.round(m.reduce((a,x)=>a+(x.avance||0),0)/(m.length||1))+'%','avance de propósitos'],
     creditos:[saldo(),'créditos'],
+    deseos:[datos.deseos.filter(x=>!x.comprado).length,'deseos pendientes'],
     habitos:[datos.habitos.reduce((s,x)=>s+hechos(x,hoy().slice(0,7)),0),'días cumplidos este mes'],
     pendientes:[datos.pendientes.filter(x=>!x.hecho).length,'por hacer']};
   $('panel').replaceChildren(...Object.entries(cifras).map(([k,[n,t]])=>{
@@ -381,7 +390,7 @@ function resumen(){
 const pintarBase=pintar;
 pintar=function(){
   pintarBase();resumen();
-  if(['libros','juegos','series'].includes(actual)){
+  if(['libros','comics','juegos','series'].includes(actual)){
     const est=SEC[actual].estados;
     const libros=datos[actual].filter(x=>filtro==='Todos'||x.estado===filtro);
     $('extra').append(el('div',{className:'estante'},...libros.map(x=>{
@@ -406,13 +415,14 @@ pintar=function(){
       return b;
     })),el('p',{textContent:'Toca un lomo para cambiar su estado: tenue es pendiente, marca rosa es en curso.'}));
   }
-  if(['libros','juegos','series'].includes(actual))pintarPlan();
-  if(['libros','juegos','series'].includes(actual)){
+  if(['libros','comics','juegos','series'].includes(actual))pintarPlan();
+  if(['libros','comics','juegos','series'].includes(actual)){
     const notas=datos[actual].filter(x=>x.estado===SEC[actual].estados[2]&&x.nota).map(x=>x.nota);
     if(notas.length)$('extra').prepend(el('p',{className:'resumen',textContent:`Calificación promedio: ★ ${(total(notas,n=>n)/notas.length).toFixed(1)} de 5`}));
   }
   $('extra').className=actual==='finanzas'?'rejilla':'';
   $('form').hidden=$('lista').hidden=actual==='finanzas';
+  if(actual==='deseos'){$('form').hidden=$('lista').hidden=true;pintarDeseos()}
   if(actual==='creditos'){$('form').hidden=$('lista').hidden=true;pintarCreditos()}
   if(actual==='habitos'){$('lista').hidden=true;pintarHabitos()}
   if(actual==='finanzas')pintarFinanzas();
@@ -432,7 +442,7 @@ fila=function(x){
   };
   if(k==='series')li.insertBefore(el('input',{value:x.voy||'',placeholder:'Voy en: T1 E1',ariaLabel:'Temporada y episodio',
     onchange:e=>{x.voy=e.target.value;guardar()}}),li.lastChild);
-  if(['libros','juegos','series'].includes(k)&&x.estado===SEC[k].estados[2]){
+  if(['libros','comics','juegos','series'].includes(k)&&x.estado===SEC[k].estados[2]){
     li.insertBefore(el('div',{className:'estrellas',role:'group',ariaLabel:'Calificación'},...[1,2,3,4,5].map(n=>{
       const b=el('button',{type:'button',textContent:n<=(x.nota||0)?'★':'☆',ariaLabel:`${n} de 5 estrellas`,
         onclick:()=>cambiar(x,'nota',x.nota===n?0:n)});
@@ -674,9 +684,9 @@ const saldo=()=>total(datos.creditos,x=>x.v)+Math.floor(datos.creditos.filter(x=
 function anotar(texto,v,extra){datos.creditos.push({texto,v,fecha:hoy(),...extra})}
 const cambiarBase=cambiar;
 cambiar=function(x,k,v){
-  if(k==='estado'&&(actual==='libros'||actual==='juegos')){
+  if(k==='estado'&&['libros','comics','juegos'].includes(actual)){
     const fin=v===SEC[actual].estados[2];
-    if(fin&&x.estado!==v){x.cred=Date.now();anotar(`Terminé: ${x.texto}`,actual==='libros'?1:2,{ref:x.cred})}
+    if(fin&&x.estado!==v){x.cred=Date.now();anotar(`Terminé: ${x.texto}`,{libros:1,comics:0,juegos:2}[actual],{ref:x.cred,comic:actual==='comics'})}
     if(!fin&&x.cred){datos.creditos=datos.creditos.filter(c=>c.ref!==x.cred);delete x.cred}
   }
   cambiarBase(x,k,v);
@@ -691,7 +701,7 @@ function pintarCreditos(){
         if(v<0&&s+v<0)preguntar(`Te faltan ${-(s+v)} créditos. ¿Registrar la compra de todos modos?`,registrar);
         else registrar();
       }}))),
-    el('p',{textContent:`Al marcar un libro o videojuego como terminado, los créditos se suman solos. Cómics o mangas terminados: ${comics}.`}),
+    el('p',{textContent:`Al marcar un libro, cómic o videojuego como terminado, los créditos se suman solos. Cómics o mangas terminados: ${comics}.`}),
     tablaCreditos());
 }
 function avanzar(x){
@@ -835,6 +845,36 @@ function tarjetaAhorro(){
     el('label',{className:'campo'},'Corregir total',campo),
     el('small',{textContent:`Suma de quincenas activas: ${pesos(ahorroSumado())}`+(ajuste?`, ajuste manual: ${pesos(ajuste)}`:'')}),
     ...(ajuste?[el('button',{textContent:'Usar solo el calculado',onclick:()=>cambiar_(0)})]:[]));
+}
+const TIPOS=['Libro','Cómic o manga','Videojuego','Coleccionable','Otro'];
+const costo=x=>({'Libro':2,'Cómic o manga':1,'Videojuego':x.monto>400?4:2,'Coleccionable':2}[x.tipo]||0);
+function comprarDeseo(x){
+  const c=costo(x),registrar=()=>{
+    x.comprado=true;
+    if(c){x.cred=Date.now();anotar(`Compré: ${x.texto}`,-c,{ref:x.cred})}
+    guardar();pintar();
+  };
+  if(c>saldo())preguntar(`Te faltan ${c-saldo()} créditos. ¿Registrar la compra de todos modos?`,registrar);else registrar();
+}
+function devolverDeseo(x){
+  datos.creditos=datos.creditos.filter(m=>!x.cred||m.ref!==x.cred);
+  delete x.cred;x.comprado=false;guardar();pintar();
+}
+function pintarDeseos(){
+  const lista=datos.deseos,pendientes=lista.filter(x=>!x.comprado);
+  $('extra').append(
+    el('p',{className:'resumen',textContent:`Por comprar: ${pendientes.length}, ${pesos(total(pendientes,x=>x.monto))}. Tienes ${saldo()} créditos.`}),
+    formulario([['texto','Qué quieres','text'],['tipo','Tipo',TIPOS],['prioridad','Prioridad',['Alta','Media','Baja'],'Media'],['monto','Precio','number']],
+      d=>{lista.push({...d,monto:+d.monto});guardar();pintar()}),
+    tablaFiltros('deseos',{
+      filas:[...lista].sort((a,b)=>['Alta','Media','Baja'].indexOf(a.prioridad)-['Alta','Media','Baja'].indexOf(b.prioridad)),
+      filtros:[{etq:'Estado',opciones:['Todo','Pendientes','Comprados'],valor:x=>x.comprado?'Comprados':'Pendientes'},
+        {etq:'Tipo',opciones:['Todos los tipos',...TIPOS],valor:x=>x.tipo}],
+      texto:x=>x.texto,monto:x=>x.monto,formato:pesos,
+      columnas:[['Artículo',x=>el('span',{textContent:x.texto,className:x.comprado?'hecho':''})],['Tipo',x=>x.tipo],['Prioridad',x=>x.prioridad],['Créditos',x=>String(costo(x))],['Precio',x=>pesos(x.monto)],
+        ['',x=>el('div',{},el('button',{textContent:x.comprado?'Devolver':'Comprado',onclick:()=>x.comprado?devolverDeseo(x):comprarDeseo(x)}),
+          el('button',{textContent:'Borrar',onclick:()=>preguntar(`¿Borrar "${x.texto}" de tu lista?`,()=>{lista.splice(lista.indexOf(x),1);guardar();pintar()})}))]]
+    }));
 }
 function revisarRespaldo(){
   let ultimo=0;
