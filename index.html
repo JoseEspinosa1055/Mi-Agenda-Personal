@@ -181,6 +181,15 @@ input[type=checkbox]{width:24px!important;height:24px!important;min-height:0}
 .activa input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
 .activa input:checked{background:#4fc49a}
 .activa input:checked::after{left:25px}
+.filtros{display:flex;flex-wrap:wrap;gap:8px}
+.filtros input{flex:1 1 160px}
+.tabla{overflow-x:auto;margin-top:14px}
+.tabla h3{margin:0 0 6px}
+.tabla table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;font-size:.9rem}
+.tabla th,.tabla td{padding:8px;text-align:left;border-bottom:1px solid var(--rule)}
+.tabla th{border-bottom:3px solid var(--tab)}
+.tabla .suma{font-weight:700}
+.tabla button{border:0;background:none;font-size:.8rem;opacity:.7}
 </style>
 </head>
 <body>
@@ -467,7 +476,7 @@ function formulario(campos,alAgregar){
     const i=el('input',{name,type:tipo,placeholder:etq,ariaLabel:etq,title:etq,required:true});
     if(tipo==='number'){i.min=name==='meses'?1:0.01;i.step=name==='meses'?1:0.01}
     if(valor!==undefined)i.value=valor;
-    f.append(tipo==='date'||tipo==='month'?el('label',{className:'campo'},etq,i):i);
+    f.append(tipo==='date'||tipo==='month'||name==='meses'?el('label',{className:'campo'},etq,i):i);
   });
   f.append(el('button',{textContent:'Agregar'}));
   return f;
@@ -512,8 +521,6 @@ function pintarFinanzas(){
     const p=de('Periodo'),m=de('MSI');
     return el('p',{textContent:`${t}: periodo ${pesos(p)}, MSI ${pesos(m)}, por quincena ${pesos((p+m)/2)}`});
   });
-  const compras=datos.fz.tdc.filter(x=>cargo(x,qid)>0);
-  const listaTdc=el('ul',{},...compras.map(x=>el('li',{},el('span',{textContent:`${x.fecha}, ${x.tarjeta}: ${x.concepto} (${x.tipo==='MSI'?x.meses+' MSI':'Periodo'})`}),el('b',{textContent:pesos(cargo(x,qid))}),borrar(datos.fz.tdc,x,q))));
   const nuevaCompra=formulario([['fecha','Fecha de compra','date',hoy()],['mes','Se paga en (mes)','month',qid.slice(0,7)],['tarjeta','Tarjeta',TARJETAS],['concepto','Concepto o comercio','text'],['tipo','Tipo',['Periodo','MSI']],['monto','Monto total','number'],['meses','Meses (MSI)','number',1]],
     d=>{datos.fz.tdc.push({...d,monto:+d.monto,meses:+d.meses});guardarQ(q)});
   $('extra').append(
@@ -528,7 +535,7 @@ function pintarFinanzas(){
     bloque('ahorro','Ahorro',num('Meta quincenal',q.meta,v=>{q.meta=v;guardarQ(q)}),num('Ahorrado',q.ahorrado,v=>{const antes=q.ahorrado;q.ahorrado=v;guardarQ(q);if(q.meta&&v>=q.meta&&antes<q.meta)confeti()}),barra(Math.min(q.ahorrado,q.meta),q.meta),el('small',{textContent:`Diferencia contra la meta: ${pesos(q.ahorrado-q.meta)}`})),
     bloque('extras','Gastos extras',...extras),
     bloque('gastos','Registro de gastos',nuevoGasto,gastos),
-    bloque('tdc','Tarjetas de crédito y MSI',...porTarjeta,nuevaCompra,listaTdc),
+    bloque('tdc','Tarjetas de crédito y MSI',...porTarjeta,nuevaCompra,tablaTdc(q)),
     el('button',{className:'reiniciar',textContent:'Reiniciar quincena',onclick:()=>reiniciarQ(q)}));
 }
 function preguntar(mensaje,si){
@@ -700,6 +707,29 @@ function resumenSemanas(c){
     const total_=fila('Total presupuesto',g,p-g);total_.className='suma';
     return bloque('sem'+s,`${sem}: queda ${pesos(p-g)}`,tabla(sem,[...filas,total_,...extras]));
   }),bloque('resextras',`Extras: gastado ${pesos(c.extras)}`,tabla('Extras de la quincena',EXTRAS.map(cat=>fila(cat,c.gastado(cat),q.topes[cat]?q.topes[cat]-c.gastado(cat):null)))));
+}
+let fTarjeta='Todas',fTipo='Todos',fTexto='';
+function tablaTdc(q){
+  const salida=el('div');
+  const llenar=()=>{
+    const compras=datos.fz.tdc.filter(x=>cargo(x,qid)>0&&(fTarjeta==='Todas'||x.tarjeta===fTarjeta)&&(x.concepto||'').toLowerCase().includes(fTexto.toLowerCase()));
+    salida.replaceChildren(...['MSI','Periodo'].filter(t=>fTipo==='Todos'||fTipo===t).map(tipo=>{
+      const msi=tipo==='MSI',de=compras.filter(x=>x.tipo===tipo);
+      const titulos=msi?['Concepto','Tarjeta','Pago','Total','Este mes','']:['Concepto','Tarjeta','Fecha','Este mes',''];
+      const fila=x=>el('tr',{},...[x.concepto,x.tarjeta,
+        ...(msi?[`${mesNum(qid)-mesNum(x.mes||x.fecha)+1} de ${x.meses}`,pesos(x.monto)]:[x.fecha.split('-').reverse().slice(0,2).join('/')]),
+        pesos(cargo(x,qid))].map(v=>el('td',{textContent:v})),el('td',{},borrar(datos.fz.tdc,x,q)));
+      const suma=el('tr',{className:'suma'},el('td',{textContent:'Total',colSpan:titulos.length-2}),el('td',{textContent:pesos(total(de,x=>cargo(x,qid)))}),el('td'));
+      return el('div',{className:'tabla'},el('h3',{textContent:msi?'Meses sin intereses':'Compras del periodo'}),
+        de.length?el('table',{},el('tr',{},...titulos.map(t=>el('th',{textContent:t}))),...de.map(fila),suma):el('p',{textContent:'No hay compras con estos filtros.'}));
+    }));
+  };
+  const filtroT=selector(['Todas',...TARJETAS],fTarjeta,v=>{fTarjeta=v;llenar()});
+  const filtroP=selector(['Todos','MSI','Periodo'],fTipo,v=>{fTipo=v;llenar()});
+  filtroT.ariaLabel='Filtrar por tarjeta';filtroP.ariaLabel='Filtrar por tipo';
+  const busca=el('input',{type:'search',value:fTexto,placeholder:'Buscar concepto',ariaLabel:'Buscar concepto',oninput:()=>{fTexto=busca.value;llenar()}});
+  llenar();
+  return el('div',{},el('h3',{textContent:'Filtros'}),el('div',{className:'filtros'},filtroT,filtroP,busca),salida);
 }
 function revisarRespaldo(){
   let ultimo=0;
