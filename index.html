@@ -190,6 +190,7 @@ input[type=checkbox]{width:24px!important;height:24px!important;min-height:0}
 .tabla th{border-bottom:3px solid var(--tab)}
 .tabla .suma{font-weight:700}
 .tabla button{border:0;background:none;font-size:.8rem;opacity:.7}
+.excel{min-height:44px;background:#1d6f42;color:#fff;border:0;font-weight:700;margin-top:8px}
 </style>
 </head>
 <body>
@@ -536,6 +537,7 @@ function pintarFinanzas(){
     bloque('extras','Gastos extras',...extras),
     bloque('gastos','Registro de gastos',nuevoGasto,gastos),
     bloque('tdc','Tarjetas de crédito y MSI',...porTarjeta,nuevaCompra,tablaTdc(q)),
+    el('button',{className:'excel',textContent:'📊 Exportar a Excel',onclick:exportarExcel}),
     el('button',{className:'reiniciar',textContent:'Reiniciar quincena',onclick:()=>reiniciarQ(q)}));
 }
 function preguntar(mensaje,si){
@@ -730,6 +732,30 @@ function tablaTdc(q){
   const busca=el('input',{type:'search',value:fTexto,placeholder:'Buscar concepto',ariaLabel:'Buscar concepto',oninput:()=>{fTexto=busca.value;llenar()}});
   llenar();
   return el('div',{},el('h3',{textContent:'Filtros'}),el('div',{className:'filtros'},filtroT,filtroP,busca),salida);
+}
+function cargarExcel(){
+  if(window.XLSX)return Promise.resolve();
+  return new Promise((ok,mal)=>{
+    const s=el('script',{src:'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',onload:ok,onerror:()=>{s.remove();mal()}});
+    document.body.append(s);
+  });
+}
+async function exportarExcel(){
+  try{await cargarExcel()}catch(e){alert('No se pudo cargar el exportador. Revisa tu conexión a internet.');return}
+  const c=calcular(qid),q=c.q,libro=XLSX.utils.book_new();
+  const hoja=(nombre,filas,anchos)=>{
+    const h=XLSX.utils.aoa_to_sheet(filas);
+    h['!cols']=anchos.map(wch=>({wch}));
+    XLSX.utils.book_append_sheet(libro,h,nombre);
+  };
+  hoja('Resumen',[['Quincena',qid],['Ingreso',q.ingreso],['Presupuesto de gastos',c.presup],['Gastado real',c.real],['Ahorro',q.ahorrado],['Pago de tarjetas',c.tdc],['Libre sin asignar',c.libre],['Gastos extras',c.extras],['Remanente libre final',c.final]],[26,16]);
+  hoja('Semanas',[['Semana','Categoría','Presupuesto','Gastado','Queda'],...[0,1].flatMap(s=>CATS.map(cat=>{
+    const p=q.presup[cat]?.[s]||0,g=c.gastado(cat,'Semana '+(s+1));
+    return [s+1,cat,p,g,p-g];
+  }))],[9,18,14,12,12]);
+  hoja('Gastos',[['Fecha','Semana','Categoría','Concepto','Monto'],...q.gastos.map(g=>[g.fecha,g.semana,g.cat,g.concepto,g.monto])],[12,11,20,30,12]);
+  hoja('Tarjetas',[['Tipo','Tarjeta','Concepto','Fecha','Meses','Monto total','Este mes'],...datos.fz.tdc.filter(x=>cargo(x,qid)>0).map(x=>[x.tipo,x.tarjeta,x.concepto,x.fecha,x.tipo==='MSI'?x.meses:1,x.monto,cargo(x,qid)])],[10,12,30,12,7,13,12]);
+  XLSX.writeFile(libro,`finanzas-${qid}.xlsx`);
 }
 function revisarRespaldo(){
   let ultimo=0;
