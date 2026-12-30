@@ -191,6 +191,9 @@ input[type=checkbox]{width:24px!important;height:24px!important;min-height:0}
 .tabla .suma{font-weight:700}
 .tabla button{border:0;background:none;font-size:.8rem;opacity:.7}
 .excel{min-height:44px;background:#1d6f42;color:#fff;border:0;font-weight:700;margin-top:8px}
+form{align-items:flex-end}
+form .campo{margin:0}
+.filtros select{flex:1 1 150px}
 </style>
 </head>
 <body>
@@ -514,7 +517,7 @@ function pintarFinanzas(){
     return el('div',{className:'cat'},el('b',{textContent:cat}),num('Tope (opcional)',t,v=>{q.topes[cat]=v;guardarQ(q)}),
       el('small',{textContent:`Gastado ${pesos(g)}`+(t?`, disponible ${pesos(t-g)}`:'')+`, ${c.libre>0?Math.round(g/c.libre*100):0}% del libre`}));
   });
-  const gastos=el('ul',{},...q.gastos.map(g=>el('li',{},el('span',{textContent:`${g.fecha}, ${g.semana}, ${g.cat}: ${g.concepto}`}),el('b',{textContent:pesos(g.monto)}),borrar(q.gastos,g,q))));
+  const gastos=tablaGastos(q);
   const nuevoGasto=formulario([['fecha','Fecha','date',hoy()],['semana','Semana',['Semana 1','Semana 2']],['cat','Categoría',[...CATS,...EXTRAS]],['concepto','Concepto','text'],['monto','Monto','number']],
     d=>{q.gastos.push({...d,monto:+d.monto});abiertos.add('gastos');guardarQ(q)});
   const porTarjeta=TARJETAS.map(t=>{
@@ -667,15 +670,7 @@ function pintarCreditos(){
         else registrar();
       }}))),
     el('p',{textContent:`Al marcar un libro o videojuego como terminado, los créditos se suman solos. Cómics o mangas terminados: ${comics}.`}),
-    ...[...datos.creditos].reverse().map(m=>el('div',{className:'renglon'},
-      el('span',{textContent:`${m.fecha}: ${m.texto}`}),el('b',{textContent:m.comic?'½':(m.v>0?'+':'')+m.v}),
-      el('button',{textContent:'Borrar',onclick:()=>{
-        const i=datos.creditos.indexOf(m);
-        datos.creditos.splice(i,1);guardar();pintar();
-        const a=$('aviso');
-        a.replaceChildren('Borrado',el('button',{textContent:'Deshacer',onclick:()=>{datos.creditos.splice(i,0,m);guardar();pintar();a.hidden=true}}));
-        a.hidden=false;clearTimeout(reloj);reloj=setTimeout(()=>a.hidden=true,6000);
-      }}))));
+    tablaCreditos());
 }
 function avanzar(x){
   const antes=x.avance||0;
@@ -748,6 +743,11 @@ async function exportarExcel(){
     h['!cols']=anchos.map(wch=>({wch}));
     XLSX.utils.book_append_sheet(libro,h,nombre);
   };
+  const movimientos=[
+    ...q.gastos.map(g=>[g.fecha,'Gasto',g.cat,g.concepto,g.semana,g.monto]),
+    ...datos.fz.tdc.filter(x=>cargo(x,qid)>0).map(x=>[x.fecha,x.tarjeta,x.tipo,x.concepto,'Cargo del mes',cargo(x,qid)])
+  ].sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+  hoja('Movimientos',[['Fecha','Origen','Categoría / tipo','Concepto','Periodo','Monto'],...movimientos],[12,12,20,30,15,12]);
   hoja('Resumen',[['Quincena',qid],['Ingreso',q.ingreso],['Presupuesto de gastos',c.presup],['Gastado real',c.real],['Ahorro',q.ahorrado],['Pago de tarjetas',c.tdc],['Libre sin asignar',c.libre],['Gastos extras',c.extras],['Remanente libre final',c.final]],[26,16]);
   hoja('Semanas',[['Semana','Categoría','Presupuesto','Gastado','Queda'],...[0,1].flatMap(s=>CATS.map(cat=>{
     const p=q.presup[cat]?.[s]||0,g=c.gastado(cat,'Semana '+(s+1));
@@ -756,6 +756,51 @@ async function exportarExcel(){
   hoja('Gastos',[['Fecha','Semana','Categoría','Concepto','Monto'],...q.gastos.map(g=>[g.fecha,g.semana,g.cat,g.concepto,g.monto])],[12,11,20,30,12]);
   hoja('Tarjetas',[['Tipo','Tarjeta','Concepto','Fecha','Meses','Monto total','Este mes'],...datos.fz.tdc.filter(x=>cargo(x,qid)>0).map(x=>[x.tipo,x.tarjeta,x.concepto,x.fecha,x.tipo==='MSI'?x.meses:1,x.monto,cargo(x,qid)])],[10,12,30,12,7,13,12]);
   XLSX.writeFile(libro,`finanzas-${qid}.xlsx`);
+}
+const elegido={};
+function tablaFiltros(clave,{filas,filtros,texto,columnas,monto,formato}){
+  const e=elegido[clave]=elegido[clave]||{busca:''};
+  const salida=el('div',{className:'tabla'});
+  const llenar=()=>{
+    const ver=filas.filter(x=>filtros.every((f,i)=>!e[i]||e[i]===f.opciones[0]||f.valor(x)===e[i])&&String(texto(x)).toLowerCase().includes(e.busca.toLowerCase()));
+    const celda=v=>el('td',{},v);
+    salida.replaceChildren(ver.length?el('table',{},
+      el('tr',{},...columnas.map(c=>el('th',{textContent:c[0]}))),
+      ...ver.map(x=>el('tr',{},...columnas.map(c=>celda(c[1](x))))),
+      el('tr',{className:'suma'},el('td',{textContent:`Total (${ver.length})`,colSpan:columnas.length-2}),el('td',{textContent:formato(total(ver,monto))}),el('td')))
+      :el('p',{textContent:'No hay movimientos para mostrar.'}));
+  };
+  const controles=filtros.map((f,i)=>{
+    const s=selector(f.opciones,e[i],v=>{e[i]=v;llenar()});s.ariaLabel=f.etq;return s;
+  });
+  const busca=el('input',{type:'search',value:e.busca,placeholder:'Buscar concepto',ariaLabel:'Buscar concepto',oninput:()=>{e.busca=busca.value;llenar()}});
+  llenar();
+  return el('div',{},el('div',{className:'filtros'},...controles,busca),salida);
+}
+const corta=f=>(f||'').split('-').reverse().slice(0,2).join('/');
+function tablaGastos(q){
+  return tablaFiltros('gastos',{
+    filas:[...q.gastos].sort((a,b)=>b.fecha.localeCompare(a.fecha)),
+    filtros:[{etq:'Semana',opciones:['Todas las semanas','Semana 1','Semana 2'],valor:g=>g.semana},
+      {etq:'Categoría',opciones:['Todas las categorías',...CATS,...EXTRAS],valor:g=>g.cat}],
+    texto:g=>g.concepto,monto:g=>g.monto,formato:pesos,
+    columnas:[['Fecha',g=>corta(g.fecha)],['Concepto',g=>g.concepto],['Categoría',g=>g.cat],['Sem.',g=>g.semana.slice(-1)],['Monto',g=>pesos(g.monto)],['',g=>borrar(q.gastos,g,q)]]
+  });
+}
+function tablaCreditos(){
+  return tablaFiltros('creditos',{
+    filas:[...datos.creditos].reverse(),
+    filtros:[{etq:'Tipo',opciones:['Todo','Ganados','Gastados'],valor:m=>m.v<0?'Gastados':'Ganados'}],
+    // cada cómic vale medio crédito en la suma
+    texto:m=>m.texto,monto:m=>m.comic?0.5:m.v,formato:n=>String(n),
+    columnas:[['Fecha',m=>corta(m.fecha)],['Movimiento',m=>m.texto],['Créditos',m=>m.comic?'½':(m.v>0?'+':'')+m.v],['',m=>el('button',{textContent:'Borrar',onclick:()=>{
+      const i=datos.creditos.indexOf(m);
+      datos.creditos.splice(i,1);guardar();pintar();
+      const a=$('aviso');
+      a.replaceChildren('Borrado',el('button',{textContent:'Deshacer',onclick:()=>{datos.creditos.splice(i,0,m);guardar();pintar();a.hidden=true}}));
+      a.hidden=false;clearTimeout(reloj);reloj=setTimeout(()=>a.hidden=true,6000);
+    }})]]
+  });
 }
 function revisarRespaldo(){
   let ultimo=0;
