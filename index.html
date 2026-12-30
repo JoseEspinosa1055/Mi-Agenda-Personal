@@ -175,6 +175,12 @@ input[type=checkbox]{width:24px!important;height:24px!important;min-height:0}
 .rejilla>details[open],.rejilla .grupo>details[open]{grid-column:1/-1;background:none}
 .rejilla summary{min-height:44px}
 .rejilla>.reiniciar{justify-self:center}
+.activa{display:flex;align-items:center;gap:12px;padding:10px 12px;margin-bottom:10px;border:2px solid #4fc49a;border-radius:14px;font-weight:700;cursor:pointer}
+.activa.borrador{border:2px dashed #e5a100}
+.activa input{appearance:none;flex:none;width:52px!important;height:30px!important;border-radius:20px;background:#8886;position:relative;border:0;padding:0;margin:0}
+.activa input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+.activa input:checked{background:#4fc49a}
+.activa input:checked::after{left:25px}
 </style>
 </head>
 <body>
@@ -332,7 +338,8 @@ function resumen(){
   const h=new Date().getHours();
   $('saludo').textContent=(h<12?'Buenos días':h<19?'Buenas tardes':'Buenas noches')+'. Hoy es '+
     new Date().toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long'})+'.';
-  const bal=calcular(hoy().slice(0,7)+(+hoy().slice(8)<=15?'-1':'-2')).final;
+  const vigente=[...new Set([qHoy(),...Object.keys(datos.fz?.q||{})])].filter(id=>esActiva(id,quincena(id))).sort().pop();
+  const bal=vigente?calcular(vigente).final:0;
   const m=datos.metas;
   const cifras={libros:[datos.libros.filter(x=>x.estado==='Leído').length,'libros leídos'],
     juegos:[datos.juegos.filter(x=>x.estado==='Terminado').length,'juegos terminados'],
@@ -413,6 +420,7 @@ function quincena(id){
   if(datos.fz.q[id])return datos.fz.q[id];
   const previa=Object.keys(datos.fz.q).filter(k=>k<id).sort().pop();
   const base=previa?structuredClone(datos.fz.q[previa]):{ingreso:0,meta:0,presup:{},topes:{}};
+  delete base.activa;
   return {...base,ahorrado:0,gastos:[]};
 }
 const mesNum=f=>+f.slice(0,4)*12+ +f.slice(5,7);
@@ -470,6 +478,15 @@ function moverQ(paso){
   qid=`${Math.floor(m/12)}-${String(m%12+1).padStart(2,'0')}-${n%2+1}`;
   pintar();
 }
+function qHoy(){return hoy().slice(0,7)+(+hoy().slice(8)<=15?'-1':'-2')}
+// Sin elegir nada, una quincena cuenta a partir de que empieza
+function esActiva(id,q){return q.activa??id<=qHoy()}
+function interruptor(c){
+  const activa=esActiva(qid,c.q);
+  return el('label',{className:'activa'+(activa?'':' borrador')},
+    el('input',{type:'checkbox',role:'switch',checked:activa,onchange:e=>guardarQ({...c.q,activa:e.target.checked})}),
+    el('span',{textContent:activa?'Quincena activa':'Planeación: todavía no cuenta en tu resumen'}));
+}
 function pintarFinanzas(){
   const c=calcular(qid),q=c.q;
   const mes=new Date(qid.slice(0,7)+'-15T12:00').toLocaleDateString('es-MX',{month:'long',year:'numeric'});
@@ -503,6 +520,7 @@ function pintarFinanzas(){
     el('div',{className:'quin'},el('button',{textContent:'‹',ariaLabel:'Quincena anterior',onclick:()=>moverQ(-1)}),
       el('b',{textContent:`${qid.endsWith('1')?'1ª':'2ª'} quincena de ${mes}`}),
       el('button',{textContent:'›',ariaLabel:'Quincena siguiente',onclick:()=>moverQ(1)})),
+    interruptor(c),
     num('Ingreso quincenal',q.ingreso,v=>{q.ingreso=v;guardarQ(q)}),
     el('div',{className:'datos'},tarjeta('Presupuesto de gastos',c.presup),tarjeta('Gastado real',c.real),tarjeta('Ahorro',q.ahorrado),tarjeta('Pago de tarjetas',c.tdc),tarjeta('Libre sin asignar',c.libre),tarjeta('Gastos extras',c.extras),tarjeta('Remanente libre final',c.final)),
     resumenSemanas(c),
