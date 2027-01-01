@@ -543,11 +543,11 @@ function pintarFinanzas(){
         barra(g,p[s]),el('small',{textContent:`Gastado ${pesos(g)}, disponible ${pesos(p[s]-g)}`}));
     }));
   });
-  const extras=EXTRAS.map(cat=>{
-    const g=c.gastado(cat),t=q.topes[cat]||0;
-    return el('div',{className:'cat'},el('b',{textContent:cat}),num('Tope (opcional)',t,v=>{q.topes[cat]=v;guardarQ(q)}),
-      el('small',{textContent:`Gastado ${pesos(g)}`+(t?`, disponible ${pesos(t-g)}`:'')+`, ${c.libre>0?Math.round(g/c.libre*100):0}% del libre`}));
-  });
+  const extras=[el('div',{className:'datos'},...EXTRAS.map(cat=>{
+    const g=c.gastado(cat);
+    return el('div',{className:'dato'},el('small',{textContent:cat}),el('b',{textContent:pesos(g)}),
+      el('small',{textContent:`${c.libre>0?Math.round(g/c.libre*100):0}% del libre`}));
+  }))];
   const gastos=tablaGastos(q);
   const nuevoGasto=formulario([['fecha','Fecha','date',hoy()],['semana','Semana',['Semana 1','Semana 2']],['cat','Categoría',[...CATS,...EXTRAS]],['concepto','Concepto','text'],['monto','Monto','number']],
     d=>{q.gastos.push({...d,monto:+d.monto});abiertos.add('gastos');guardarQ(q)});
@@ -581,7 +581,7 @@ function preguntar(mensaje,si){
     el('button',{textContent:'Sí, continuar',onclick:()=>{d.remove();si()}}));
   document.body.append(d);d.showModal();
 }
-function reiniciarQ(q){preguntar('Se pondrán en cero el ingreso, presupuestos, topes, gastos y compras de Periodo de este mes (afectan las dos quincenas). El ahorro, su meta y los MSI se conservan. ¿Continuar?',()=>hacerReinicio(q))}
+function reiniciarQ(q){preguntar('Se pondrán en cero el ingreso, presupuestos, gastos y compras de Periodo de este mes (afectan las dos quincenas). El ahorro, su meta y los MSI se conservan. ¿Continuar?',()=>hacerReinicio(q))}
 function hacerReinicio(q){
   const id=qid,copia=structuredClone(q);
   const quitadas=datos.fz.tdc.filter(c=>c.tipo!=='MSI'&&(c.mes||c.fecha).startsWith(id.slice(0,7)));
@@ -735,7 +735,7 @@ function resumenSemanas(c){
     const extras=EXTRAS.filter(cat=>c.gastado(cat,sem)).map(cat=>fila(cat,c.gastado(cat,sem),null));
     const total_=fila('Total presupuesto',g,p-g);total_.className='suma';
     return bloque('sem'+s,`${sem}: queda ${pesos(p-g)}`,tabla(sem,[...filas,total_,...extras]));
-  }),bloque('resextras',`Extras: gastado ${pesos(c.extras)}`,tabla('Extras de la quincena',EXTRAS.map(cat=>fila(cat,c.gastado(cat),q.topes[cat]?q.topes[cat]-c.gastado(cat):null)))));
+  }),bloque('resextras',`Extras: gastado ${pesos(c.extras)}`,el('table',{className:'semana'},el('tr',{},el('th',{textContent:''}),el('th',{textContent:'Gastado'})),...EXTRAS.map(cat=>el('tr',{},el('th',{textContent:cat}),el('td',{textContent:pesos(c.gastado(cat))}))))));
 }
 let fTarjeta='Todas',fTipo='Todos',fTexto='';
 function tablaTdc(q){
